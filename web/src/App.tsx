@@ -12,8 +12,7 @@ import { PollVsOutcome } from "./components/PollVsOutcome";
 import { Instituts } from "./components/Instituts";
 import { LatestPolls } from "./components/LatestPolls";
 import { SourcesTable } from "./components/SourcesTable";
-// FranceMap kept on disk but no longer rendered.
-// import { FranceMap } from "./components/FranceMap";
+import { FranceMap } from "./components/FranceMap";
 import { MethodologyFooter } from "./components/MethodologyFooter";
 import { LegalFooter } from "./components/LegalFooter";
 import { Logo } from "./components/Logo";
@@ -178,7 +177,7 @@ export function App() {
         <Section
           kicker="Prévision"
           title="Projection à l'horizon du scrutin"
-          sub="Deux modèles au choix — lissage exponentiel de Holt ou régression linéaire pondérée. L'incertitude croît avec l'horizon."
+          sub="Six modèles au choix — Holt, régression pondérée, ensemble, filtre de Kalman, tendance robuste Theil–Sen et régression locale LOESS. L'incertitude croît avec l'horizon."
         >
           <Forecast cycle={cycle} round={round} window={window} />
         </Section>
@@ -187,7 +186,7 @@ export function App() {
         <Section
           kicker="Scénarios"
           title="Et si… report des voix"
-          sub="Certains candidats ne se présenteront pas tous — le bloc central alignera Attal ou Philippe, pas les deux. Modélisez un retrait et le transfert des voix à un allié."
+          sub="Certains candidats ne se présenteront pas tous — un bloc n'alignera souvent qu'un seul candidat, pas tous ses alliés. Modélisez un retrait et le transfert des voix à un allié."
         >
           <ScenarioLab cycle={cycle} round={round} window={window} />
         </Section>
@@ -201,6 +200,18 @@ export function App() {
           >
             <PollVsOutcome cycle={cycle} round={round} />
           </Section>
+        )}
+
+        {hasActual && (
+          <div id="carte">
+          <Section
+            kicker="Carte"
+            title="Résultat par département"
+            sub="Candidat arrivé en tête dans chaque département au scrutin officiel."
+          >
+            <FranceMap cycle={cycle} round={round} />
+          </Section>
+          </div>
         )}
 
         <Section

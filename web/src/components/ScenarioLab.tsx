@@ -6,11 +6,17 @@ import { applyScenario, type Cand, type ScenarioRule, type ScenarioResult } from
 import { AsyncState } from "./ui";
 import { ChartFrame } from "./ChartFrame";
 
-/** Find a candidate in the field by case-insensitive / trimmed name. */
-function has(field: Cand[], name: string): boolean {
-  const n = name.trim().toLowerCase();
-  return field.some((c) => c.candidate.trim().toLowerCase() === n);
-}
+/** Parties making up the "bloc central" — used to auto-detect preset candidates. */
+const BLOC_CENTRAL_PARTIES = new Set([
+  "renaissance",
+  "horizons",
+  "modem",
+  "ensemble",
+  "agir",
+  "udi",
+  "nouvelle énergie",
+  "nouvelle energie",
+]);
 
 /** Signed, French-formatted delta chip text: +1,2 / −0,8 / — */
 function deltaText(d: number): string {
@@ -110,14 +116,30 @@ export function ScenarioLab({
 
   const r01 = rate / 100;
 
-  // Preset comparison for the central bloc.
-  const attalRun = useMemo(
-    () => applyScenario(field, [{ withdraw: "Philippe", beneficiary: "Attal", rate: r01 }]),
-    [field, r01]
+  // Candidates belonging to the central bloc, detected by party rather than by
+  // hardcoded names, so the presets follow whatever field the cycle produces.
+  const blocCands = useMemo(
+    () =>
+      field
+        .filter((c) => c.party && BLOC_CENTRAL_PARTIES.has(c.party.trim().toLowerCase()))
+        .sort((a, b) => b.avg_pct - a.avg_pct),
+    [field]
   );
-  const philippeRun = useMemo(
-    () => applyScenario(field, [{ withdraw: "Attal", beneficiary: "Philippe", rate: r01 }]),
-    [field, r01]
+
+  // One preset per bloc candidate: they stand, every other bloc member withdraws
+  // and transfers to them.
+  const blocPresets = useMemo(
+    () =>
+      blocCands.map((cand) => ({
+        cand,
+        results: applyScenario(
+          field,
+          blocCands
+            .filter((o) => o.candidate !== cand.candidate)
+            .map((o) => ({ withdraw: o.candidate, beneficiary: cand.candidate, rate: r01 }))
+        ),
+      })),
+    [field, blocCands, r01]
   );
 
   // Custom builder rules.
@@ -141,7 +163,7 @@ export function ScenarioLab({
     );
   }
 
-  const centralBloc = has(field, "Attal") || has(field, "Philippe");
+  const centralBloc = blocCands.length >= 2;
   const withdrawn = new Set([w1, w2].filter(Boolean));
 
   const rateSlider = (
@@ -183,16 +205,15 @@ export function ScenarioLab({
 
           {centralBloc ? (
             <div className="sc-presets">
-              <div className="sc-preset">
-                <div className="sc-preset-head">Bloc central : Attal candidat</div>
-                <div className="sc-preset-sub muted">Philippe se retire → Attal</div>
-                <ScenarioBars results={attalRun} base={field} limit={5} />
-              </div>
-              <div className="sc-preset">
-                <div className="sc-preset-head">Bloc central : Philippe candidat</div>
-                <div className="sc-preset-sub muted">Attal se retire → Philippe</div>
-                <ScenarioBars results={philippeRun} base={field} limit={5} />
-              </div>
+              {blocPresets.map(({ cand, results }) => (
+                <div className="sc-preset" key={cand.candidate}>
+                  <div className="sc-preset-head">Bloc central : {cand.candidate} candidat</div>
+                  <div className="sc-preset-sub muted">
+                    Les autres candidats du bloc se retirent → {cand.candidate}
+                  </div>
+                  <ScenarioBars results={results} base={field} limit={5} />
+                </div>
+              ))}
             </div>
           ) : (
             <p className="state">

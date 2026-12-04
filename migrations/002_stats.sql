@@ -23,7 +23,8 @@ INSERT INTO parties(name, color) VALUES
     ('Parti communiste français','#d70000'),
     ('Debout la France',       '#12428c'),
     ('Lutte ouvrière',         '#b30000'),
-    ('Nouveau Parti anticapitaliste','#c0392b')
+    ('Nouveau Parti anticapitaliste','#c0392b'),
+    ('Nouvelle Énergie',       '#17a2a2')
 ON CONFLICT (name) DO UPDATE SET color = EXCLUDED.color;
 
 -- Official final results of past elections, for poll-vs-outcome comparison.

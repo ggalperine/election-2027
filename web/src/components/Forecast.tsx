@@ -26,6 +26,10 @@ import {
 const METHOD_LABEL: Record<ForecastMethod, string> = {
   holt: "Lissage exponentiel (Holt)",
   linreg: "Régression linéaire pondérée",
+  ensemble: "Ensemble (Holt + régression)",
+  kalman: "Filtre de Kalman (niveau + tendance)",
+  theilsen: "Tendance robuste (Theil–Sen)",
+  loess: "Régression locale (LOESS)",
 };
 
 function pivotForecast(points: ForecastPoint[], method: ForecastMethod) {
@@ -128,6 +132,10 @@ export function Forecast({
             options={[
               { value: "holt", label: "Holt" },
               { value: "linreg", label: "Régression" },
+              { value: "ensemble", label: "Ensemble" },
+              { value: "kalman", label: "Kalman" },
+              { value: "theilsen", label: "Theil–Sen" },
+              { value: "loess", label: "LOESS" },
             ]}
           />
         }

@@ -15,19 +15,23 @@ export function MethodologyFooter() {
         additionnées en quadrature (⊕).
       </p>
       <p>
-        Les projections comparent deux modèles : le{" "}
+        Les projections comparent six modèles : le{" "}
         <strong>lissage exponentiel de Holt</strong> (<code>holt</code>, tendance
-        adaptative) et une <strong>régression linéaire pondérée</strong>{" "}
-        (<code>linreg</code>). La bande d'incertitude s'élargit avec l'horizon de
-        prévision.
+        amortie), une <strong>régression linéaire pondérée</strong>{" "}
+        (<code>linreg</code>), leur <strong>ensemble</strong> (moyenne des deux,
+        bande élargie en cas de désaccord), un <strong>filtre de Kalman</strong>{" "}
+        (<code>kalman</code>, niveau + tendance), une <strong>tendance robuste de
+        Theil–Sen</strong> (<code>theilsen</code>, médiane des pentes) et une{" "}
+        <strong>régression locale LOESS</strong> (<code>loess</code>). La bande
+        d'incertitude s'élargit avec l'horizon de prévision.
       </p>
       <p>
         Un sondage teste souvent <strong>plusieurs hypothèses</strong> de premier
-        tour (le bloc central alignant Attal <em>ou</em> Philippe, jamais les deux).
-        La moyenne pondérée retient une <strong>hypothèse de référence unique par
-        sondage</strong> (la première publiée) pour garder un champ cohérent
-        sommant à 100 % et comparable entre instituts ; le report Attal/Philippe se
-        modélise dans le simulateur de scénarios. Le bloc «&nbsp;score par candidat
+        tour (un même bloc n'y alignant souvent qu'<em>un</em> candidat, pas tous
+        ses alliés à la fois). La moyenne pondérée retient une <strong>hypothèse de
+        référence unique par sondage</strong> (la première publiée) pour garder un
+        champ cohérent sommant à 100 % et comparable entre instituts ; les reports
+        entre alliés se modélisent dans le simulateur de scénarios. Le bloc «&nbsp;score par candidat
         dans sa configuration&nbsp;» présente, à part, le meilleur score de chaque
         candidat toutes hypothèses confondues.
       </p>

@@ -172,6 +172,10 @@ func ForecastAll(rows []models.RawResult, windowDays int, tau float64, horizonDa
 		}
 		out = append(out, holtForecast(cand, pts, horizonDays, stepDays)...)
 		out = append(out, linregForecast(cand, pts, horizonDays, stepDays)...)
+		out = append(out, ensembleForecast(cand, pts, horizonDays, stepDays)...)
+		out = append(out, kalmanForecast(cand, pts, horizonDays, stepDays)...)
+		out = append(out, theilSenForecast(cand, pts, horizonDays, stepDays)...)
+		out = append(out, loessForecast(cand, pts, horizonDays, stepDays)...)
 	}
 	return out
 }
@@ -248,6 +252,213 @@ func linregForecast(cand string, pts []seriesPt, horizonDays, stepDays int) []mo
 		out = append(out, projPoint("linreg", cand, pts[len(pts)-1].col, last.AddDate(0, 0, k*stepDays), f, band))
 	}
 	return out
+}
+
+// ensembleForecast blends Holt and the weighted linear regression: the central
+// line is their mean and the band spans the union of both intervals, so the
+// projection widens wherever the two methods disagree.
+func ensembleForecast(cand string, pts []seriesPt, horizonDays, stepDays int) []models.ForecastPoint {
+	col := pts[len(pts)-1].col
+	holt := projByDate(holtForecast(cand, pts, horizonDays, stepDays))
+	lin := projByDate(linregForecast(cand, pts, horizonDays, stepDays))
+	out := historyPoints("ensemble", cand, col, pts)
+	last := pts[len(pts)-1].t
+	for k := 1; k <= horizonDays/stepDays; k++ {
+		d := last.AddDate(0, 0, k*stepDays).Format("2006-01-02")
+		h, okH := holt[d]
+		l, okL := lin[d]
+		switch {
+		case okH && okL:
+			out = append(out, models.ForecastPoint{
+				Method: "ensemble", Date: d, Candidate: cand, Color: col,
+				AvgPct: round1((h.AvgPct + l.AvgPct) / 2),
+				Lo:     round1(math.Min(h.Lo, l.Lo)),
+				Hi:     round1(math.Max(h.Hi, l.Hi)),
+				Projected: true,
+			})
+		case okH:
+			out = append(out, h)
+		case okL:
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// projByDate indexes a forecast's PROJECTED points by date for easy merging.
+func projByDate(fp []models.ForecastPoint) map[string]models.ForecastPoint {
+	m := map[string]models.ForecastPoint{}
+	for _, p := range fp {
+		if p.Projected {
+			m[p.Date] = p
+		}
+	}
+	return m
+}
+
+// kalmanForecast: a local-linear-trend (level + velocity) Kalman filter. The
+// level and trend are recursively estimated with constant process/observation
+// noise; after the last observation the state is rolled forward and the band
+// grows from the one-step prediction variance accumulating over the horizon.
+func kalmanForecast(cand string, pts []seriesPt, horizonDays, stepDays int) []models.ForecastPoint {
+	col := pts[len(pts)-1].col
+	// Observation noise from the series scatter; process noise a small fraction
+	// of it so the filter trusts data but still tracks genuine moves.
+	var diffs []float64
+	for i := 1; i < len(pts); i++ {
+		diffs = append(diffs, pts[i].v-pts[i-1].v)
+	}
+	r := std(diffs) * std(diffs) // measurement variance
+	if r <= 0 {
+		r = 1
+	}
+	q := r * 0.1 // process variance
+
+	// State [level, trend]; covariance P (2x2, diagonal init).
+	level, trend := pts[0].v, pts[1].v-pts[0].v
+	p00, p01, p10, p11 := 10.0, 0.0, 0.0, 10.0
+	for i := 1; i < len(pts); i++ {
+		// Predict: level += trend; covariance += process noise.
+		level = level + trend
+		p00 = p00 + p01 + p10 + p11 + q
+		p01 = p01 + p11
+		p10 = p10 + p11
+		p11 = p11 + q
+		// Update with observation of the level only.
+		s := p00 + r
+		k0 := p00 / s
+		k1 := p10 / s
+		resid := pts[i].v - level
+		level += k0 * resid
+		trend += k1 * resid
+		np00 := (1 - k0) * p00
+		np01 := (1 - k0) * p01
+		np10 := p10 - k1*p00
+		np11 := p11 - k1*p01
+		p00, p01, p10, p11 = np00, np01, np10, np11
+	}
+	sigma := math.Sqrt(r)
+	last := pts[len(pts)-1].t
+	out := historyPoints("kalman", cand, col, pts)
+	for k := 1; k <= horizonDays/stepDays; k++ {
+		f := level + float64(k)*trend
+		band := Z95 * sigma * math.Sqrt(float64(k))
+		out = append(out, projPoint("kalman", cand, col, last.AddDate(0, 0, k*stepDays), f, band))
+	}
+	return out
+}
+
+// theilSenForecast: a robust trend from the median of all pairwise slopes, with
+// the intercept set to the median residual. Insensitive to the odd rogue poll
+// that pulls a least-squares line around.
+func theilSenForecast(cand string, pts []seriesPt, horizonDays, stepDays int) []models.ForecastPoint {
+	col := pts[len(pts)-1].col
+	t0 := pts[0].t
+	xs := make([]float64, len(pts))
+	for i, p := range pts {
+		xs[i] = p.t.Sub(t0).Hours() / 24
+	}
+	var slopes []float64
+	for i := 0; i < len(pts); i++ {
+		for j := i + 1; j < len(pts); j++ {
+			if xs[j] != xs[i] {
+				slopes = append(slopes, (pts[j].v-pts[i].v)/(xs[j]-xs[i]))
+			}
+		}
+	}
+	if len(slopes) == 0 {
+		return nil
+	}
+	slope := median(slopes)
+	inter := make([]float64, len(pts))
+	for i, p := range pts {
+		inter[i] = p.v - slope*xs[i]
+	}
+	intercept := median(inter)
+	var resid []float64
+	for i, p := range pts {
+		resid = append(resid, p.v-(intercept+slope*xs[i]))
+	}
+	sigma := std(resid)
+	last := pts[len(pts)-1].t
+	lastX := last.Sub(t0).Hours() / 24
+	out := historyPoints("theilsen", cand, col, pts)
+	for k := 1; k <= horizonDays/stepDays; k++ {
+		x := lastX + float64(k*stepDays)
+		f := intercept + slope*x
+		band := Z95 * sigma * math.Sqrt(float64(k))
+		out = append(out, projPoint("theilsen", cand, col, last.AddDate(0, 0, k*stepDays), f, band))
+	}
+	return out
+}
+
+// loessForecast: locally-weighted regression. A tricube-weighted linear fit over
+// the most recent points gives the current level and slope at the right edge,
+// which is then extrapolated across the horizon — flexible to late non-linear
+// swings while the recent-local slope keeps the projection grounded.
+func loessForecast(cand string, pts []seriesPt, horizonDays, stepDays int) []models.ForecastPoint {
+	col := pts[len(pts)-1].col
+	t0 := pts[0].t
+	n := len(pts)
+	xs := make([]float64, n)
+	for i, p := range pts {
+		xs[i] = p.t.Sub(t0).Hours() / 24
+	}
+	lastX := xs[n-1]
+	// Bandwidth: the most recent ~60% of the span, tricube-weighted on recency.
+	span := lastX - xs[0]
+	if span <= 0 {
+		return nil
+	}
+	h := span * 0.6
+	var sw, swx, swy, swxx, swxy float64
+	for i, p := range pts {
+		d := (lastX - xs[i]) / h
+		if d >= 1 {
+			continue
+		}
+		u := 1 - d*d*d
+		w := u * u * u // tricube
+		sw += w
+		swx += w * xs[i]
+		swy += w * p.v
+		swxx += w * xs[i] * xs[i]
+		swxy += w * xs[i] * p.v
+	}
+	denom := sw*swxx - swx*swx
+	if denom == 0 {
+		return nil
+	}
+	slope := (sw*swxy - swx*swy) / denom
+	intercept := (swy - slope*swx) / sw
+	var resid []float64
+	for i, p := range pts {
+		resid = append(resid, p.v-(intercept+slope*xs[i]))
+	}
+	sigma := std(resid)
+	last := pts[n-1].t
+	out := historyPoints("loess", cand, col, pts)
+	for k := 1; k <= horizonDays/stepDays; k++ {
+		x := lastX + float64(k*stepDays)
+		f := intercept + slope*x
+		band := Z95 * sigma * math.Sqrt(float64(k))
+		out = append(out, projPoint("loess", cand, col, last.AddDate(0, 0, k*stepDays), f, band))
+	}
+	return out
+}
+
+// median returns the median of xs (mutates order via sort of a copy).
+func median(xs []float64) float64 {
+	c := append([]float64(nil), xs...)
+	sort.Float64s(c)
+	n := len(c)
+	if n == 0 {
+		return 0
+	}
+	if n%2 == 1 {
+		return c[n/2]
+	}
+	return (c[n/2-1] + c[n/2]) / 2
 }
 
 func historyPoints(method, cand, col string, pts []seriesPt) []models.ForecastPoint {

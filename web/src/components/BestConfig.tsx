@@ -20,7 +20,7 @@ export function BestConfig({ cycle, window }: { cycle: string; window: number })
     <div className="card">
       <ChartFrame
         title="Meilleur score par candidat — sa configuration"
-        subtitle="Score le plus élevé mesuré pour chaque candidat, dans l'hypothèse construite autour de lui (ex. Attal dans le scénario Attal, Philippe dans le scénario Philippe)."
+        subtitle="Score le plus élevé mesuré pour chaque candidat, dans l'hypothèse construite autour de lui (son propre scénario de candidature)."
         source="Vue complémentaire — la somme dépasse 100 % : les scénarios sont mutuellement exclusifs et superposés. N'entre PAS dans la moyenne pondérée."
       >
         <AsyncState

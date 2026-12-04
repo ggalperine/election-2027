@@ -156,6 +156,7 @@ const minCandidates = 5
 var partyByAbbrev = map[string]string{
 	"RN": "Rassemblement national", "REC": "Reconquête", "LR": "Les Républicains",
 	"RE": "Renaissance", "HOR": "Horizons", "MODEM": "MoDem", "MDM": "MoDem",
+	"NE": "Nouvelle Énergie", "NÉ": "Nouvelle Énergie",
 	"PS": "Parti socialiste", "PP": "Place publique", "LE": "Europe Écologie Les Verts",
 	"EELV": "Europe Écologie Les Verts", "LFI": "La France insoumise",
 	"PCF": "Parti communiste français", "DLF": "Debout la France",

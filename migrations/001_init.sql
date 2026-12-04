@@ -68,5 +68,6 @@ INSERT INTO candidates (name, party, color) VALUES
     ('Jean-Luc Mélenchon',    'LFI',     '#cc2443'),
     ('Édouard Philippe',      'Horizons', '#00b0f0'),
     ('Marine Le Pen',         'RN',      '#0d378a'),
-    ('Raphaël Glucksmann',    'PS',      '#ff8080')
+    ('Raphaël Glucksmann',    'PS',      '#ff8080'),
+    ('Lisnard',               'Nouvelle Énergie', '#17a2a2')
 ON CONFLICT (name) DO NOTHING;

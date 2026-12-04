@@ -24,7 +24,13 @@ export interface AggregatePoint {
   n_eff: number; // effective sample size
 }
 
-export type ForecastMethod = "holt" | "linreg";
+export type ForecastMethod =
+  | "holt"
+  | "linreg"
+  | "ensemble"
+  | "kalman"
+  | "theilsen"
+  | "loess";
 
 export interface ForecastPoint {
   method: ForecastMethod;
