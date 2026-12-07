@@ -35,6 +35,31 @@ func TestPresitrackBaseHypothesisReconciled(t *testing.T) {
 	}
 }
 
+// A notice whose base hypothesis is built around one bloc candidate lists the
+// allies as ~0–1% residuals (Ipsos notice 2444: Philippe-central → Lisnard 0.7,
+// while a peer hypothesis polls Lisnard at 16). The residual must be DROPPED from
+// the base so it never dilutes Lisnard's poll-of-polls mean; the genuinely-tested
+// bloc values (Philippe, Attal) and the stable field are kept.
+func TestReconcileBaseDropsResidualBlocCandidate(t *testing.T) {
+	segs := []map[string]float64{
+		{"Le Pen": 33, "Mélenchon": 15.5, "Philippe": 14, "Attal": 6, "Lisnard": 0.7},
+		{"Le Pen": 31, "Mélenchon": 17, "Lisnard": 16, "Philippe": 6, "Attal": 5},
+	}
+	out := reconcileBase(segs)
+	if _, ok := out["Lisnard"]; ok {
+		t.Errorf("Lisnard = %.1f, want DROPPED (0.7 residual with a 16 peer)", out["Lisnard"])
+	}
+	if out["Philippe"] != 14 {
+		t.Errorf("Philippe = %.1f, want 14 (tested bloc candidate kept)", out["Philippe"])
+	}
+	if out["Attal"] != 6 {
+		t.Errorf("Attal = %.1f, want 6 (above residual floor, kept)", out["Attal"])
+	}
+	if out["Le Pen"] != 33 {
+		t.Errorf("Le Pen = %.1f, want 33 (stable field untouched)", out["Le Pen"])
+	}
+}
+
 // Verian (Commission notice 10225, L'Hémicycle, 10 juillet 2025) lays its first
 // round out TRANSPOSED — candidate names across a header line, one "Total" %
 // row beneath — so the per-line candidate→% scans find nothing. The transposed

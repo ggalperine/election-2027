@@ -115,17 +115,23 @@ func parseFirstHypothesis(text string) (map[string]float64, bool) {
 // files Le Pen at 4% and Zemmour at 34% — the reverse of Hyp-2/3) is ~30.
 const swapTolerance = 8
 
-// reconcileBase returns segs[0] (the base hypothesis) with any grossly
-// inconsistent candidate value repaired from the median of that candidate across
-// the OTHER hypotheses. It only acts when a candidate appears in the base plus
-// ≥2 peers (so the median is meaningful) and the base deviates by more than
-// swapTolerance — bloc candidates that are legitimately present in only one or
-// two hypotheses, or that shift by a few points, are left untouched.
+// residualFloor is the ceiling below which a candidate's base-hypothesis value
+// is treated as a "not tested here" residual rather than a measured intention.
+// When a notice's base hypothesis is built around one bloc candidate, its allies
+// show up at ~0–1% (e.g. Ipsos notice 2444: Philippe-central, Lisnard 0.7); that
+// 0.7 is not a real poll of Lisnard and must not dilute his poll-of-polls mean.
+const residualFloor = 2.0
+
+// reconcileBase returns segs[0] (the base hypothesis) cleaned against the peer
+// hypotheses. A notice's hypotheses vary ONLY the bloc candidate tested, so:
+//   - a STABLE candidate (Le Pen, Zemmour…) that is a gross outlier vs the median
+//     across ≥2 peers is a row-swap/misread and is repaired from that median;
+//   - a BLOC candidate that is a near-zero residual in the base (because an ally
+//     was the tested candidate) but polls far higher in a peer hypothesis is not
+//     meaningfully tested in this notice's base — it is DROPPED, so the candidate
+//     only contributes to the aggregate from polls built around them.
 func reconcileBase(segs []map[string]float64) map[string]float64 {
 	base := segs[0]
-	if len(segs) < 3 {
-		return base // need ≥2 peers for a trustworthy median
-	}
 	out := make(map[string]float64, len(base))
 	for k, v := range base {
 		out[k] = v
@@ -137,6 +143,15 @@ func reconcileBase(segs []map[string]float64) map[string]float64 {
 				peers = append(peers, pv)
 			}
 		}
+		if len(peers) == 0 {
+			continue
+		}
+		// Residual drop: tiny in the base, substantial in some peer hypothesis.
+		if bv < residualFloor && maxOf(peers)-bv > swapTolerance {
+			delete(out, cand)
+			continue
+		}
+		// Row-swap repair: needs ≥2 peers for a trustworthy median.
 		if len(peers) < 2 {
 			continue
 		}
@@ -146,6 +161,16 @@ func reconcileBase(segs []map[string]float64) map[string]float64 {
 		}
 	}
 	return out
+}
+
+func maxOf(xs []float64) float64 {
+	m := xs[0]
+	for _, x := range xs[1:] {
+		if x > m {
+			m = x
+		}
+	}
+	return m
 }
 
 func median(xs []float64) float64 {
