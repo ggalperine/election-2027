@@ -71,6 +71,7 @@ type candStat struct {
 // weightedStats reproduces Snapshot's μ and SE per candidate but returns the
 // raw (unrounded, unclamped) values the simulator needs.
 func weightedStats(rows []models.RawResult, asOf time.Time, windowDays int, tau float64) []candStat {
+	rows = dropResiduals(rows)
 	if tau <= 0 {
 		tau = DefaultTau
 	}

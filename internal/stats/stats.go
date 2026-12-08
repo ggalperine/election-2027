@@ -42,7 +42,58 @@ type candidateMeta struct{ party, color string }
 
 // Snapshot computes the current weighted average + 95% CI per candidate using
 // polls whose date is within `windowDays` of `asOf`.
+// Residual-drop thresholds. A poll value is a "not tested here" residual — e.g.
+// an institut testing a Philippe-central first-round hypothesis lists his bloc
+// allies at ~0–1% — when it is tiny in absolute terms AND far below what the same
+// candidate polls across the rest of the field. Such a value is not a measurement
+// of that candidate and must not drag down their poll-of-polls mean. The median
+// gate (a candidate who normally polls well above the floor) protects genuine
+// small candidates (Arthaud, Villepin…), whose low values are real.
+const (
+	residualAbsMax       = 2.0 // only values at/under this are ever considered residual
+	residualContenderMin = 5.0 // ...and only for candidates whose median is above this
+	residualFrac         = 0.4 // ...and only when the value is under this fraction of the median
+)
+
+// dropResiduals removes cross-poll residual observations (see thresholds above).
+// Median is taken over every supplied row so detection works across instituts —
+// the high hypothesis for a bloc candidate often lives in a DIFFERENT notice than
+// the one that lists them as a residual, which the per-notice parser can't see.
+func dropResiduals(rows []models.RawResult) []models.RawResult {
+	byCand := map[string][]float64{}
+	for _, r := range rows {
+		byCand[r.Candidate] = append(byCand[r.Candidate], r.Pct)
+	}
+	med := make(map[string]float64, len(byCand))
+	for c, vs := range byCand {
+		med[c] = medianOf(vs)
+	}
+	out := rows[:0:0]
+	for _, r := range rows {
+		m := med[r.Candidate]
+		if r.Pct <= residualAbsMax && m > residualContenderMin && r.Pct < residualFrac*m {
+			continue // residual: tiny here, substantial across the field
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func medianOf(xs []float64) float64 {
+	s := append([]float64(nil), xs...)
+	sort.Float64s(s)
+	n := len(s)
+	if n == 0 {
+		return 0
+	}
+	if n%2 == 1 {
+		return s[n/2]
+	}
+	return (s[n/2-1] + s[n/2]) / 2
+}
+
 func Snapshot(rows []models.RawResult, asOf time.Time, windowDays int, tau float64) []models.AggregatePoint {
+	rows = dropResiduals(rows)
 	if tau <= 0 {
 		tau = DefaultTau
 	}
