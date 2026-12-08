@@ -5,6 +5,7 @@ import { Section, Segmented } from "./components/ui";
 import { Summary } from "./components/Summary";
 import { Momentum } from "./components/Momentum";
 import { Leaderboard } from "./components/Leaderboard";
+import { Duels } from "./components/Duels";
 import { TrendTracker } from "./components/TrendTracker";
 import { Forecast } from "./components/Forecast";
 import { ScenarioLab } from "./components/ScenarioLab";
@@ -120,13 +121,23 @@ export function App() {
         <Summary cycle={cycle} round={round} window={window} />
 
         <div id="course">
-        <Section
-          kicker="Instantané"
-          title="Où en est la course"
-          sub="Intentions de vote actuelles, agrégées et pondérées, avec leur marge d'incertitude."
-        >
-          <Leaderboard cycle={cycle} round={round} window={window} />
-        </Section>
+        {round === 1 ? (
+          <Section
+            kicker="Instantané"
+            title="Où en est la course"
+            sub="Intentions de vote actuelles, agrégées et pondérées, avec leur marge d'incertitude."
+          >
+            <Leaderboard cycle={cycle} round={round} window={window} />
+          </Section>
+        ) : (
+          <Section
+            kicker="Second tour"
+            title="Les duels d'entre-deux-tours"
+            sub="Chaque hypothèse de 2nd tour publiée, moyennée par affrontement. Qui l'emporte, et de combien."
+          >
+            <Duels cycle={cycle} />
+          </Section>
+        )}
         </div>
 
         {round === 1 && (
@@ -141,6 +152,8 @@ export function App() {
           </div>
         )}
 
+        {round === 1 && (
+          <>
         <div id="proba">
         <Section
           kicker="Probabilités"
@@ -191,6 +204,8 @@ export function App() {
           <ScenarioLab cycle={cycle} round={round} window={window} />
         </Section>
         </div>
+          </>
+        )}
 
         {hasActual && (
           <Section

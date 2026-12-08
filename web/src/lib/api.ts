@@ -110,6 +110,20 @@ export interface Summary {
   latest_pollster: string; // institut of the most recent poll
 }
 
+/** One second-round head-to-head matchup, averaged across hypotheses. A is the stronger side. */
+export interface DuelMatchup {
+  a: string;
+  color_a: string;
+  pct_a: number;
+  b: string;
+  color_b: string;
+  pct_b: number;
+  leader: string; // >50 side, "" if tie
+  margin: number; // pct_a − pct_b (points)
+  n_polls: number;
+  last_poll: string; // YYYY-MM-DD
+}
+
 /** One institut's activity for a cycle+round. */
 export interface PollsterStat {
   pollster: string;
@@ -216,6 +230,9 @@ export const getMomentum = (cycle: string, round = 1, lookback = 30) =>
   get<MomentumPoint[]>(
     `/api/momentum?cycle=${cycle}&round=${round}&lookback=${lookback}`
   );
+
+export const getDuels = (cycle: string) =>
+  get<DuelMatchup[]>(`/api/duels?cycle=${cycle}`);
 
 export const getPolls = (cycle: string, round = 1, limit = 100) =>
   get<Poll[]>(`/api/polls?cycle=${cycle}&round=${round}&limit=${limit}`);

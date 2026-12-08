@@ -244,6 +244,18 @@ func main() {
 		httpx.JSON(w, 200, a)
 	})
 
+	// Second-round head-to-head matchups, averaged across every hypothesis that
+	// tested the pair (2nd-tour view).
+	r.Get("/api/duels", func(w http.ResponseWriter, req *http.Request) {
+		cycle, _ := cycleRound(req)
+		duels, err := st.Duels(req.Context(), cycle)
+		if err != nil {
+			respond(w, nil, err)
+			return
+		}
+		httpx.JSON(w, 200, buildDuels(duels))
+	})
+
 	// Individual polls with pollster, sponsor and source link (sources table).
 	r.Get("/api/polls", func(w http.ResponseWriter, req *http.Request) {
 		cycle, round := cycleRound(req)
@@ -461,6 +473,72 @@ func candidateDuels(cand string, duels []models.DuelObs) []models.DuelSummary {
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Share > out[j].Share })
+	return out
+}
+
+// buildDuels averages every second-round observation into one matchup per
+// unordered candidate pair, sorted most-tested first. A is the stronger side.
+func buildDuels(duels []models.DuelObs) []models.DuelMatchup {
+	type acc struct {
+		nameLo, nameHi   string
+		colorLo, colorHi string
+		sumLo, sumHi     float64
+		n                int
+		last             time.Time
+	}
+	by := map[string]*acc{}
+	var order []string
+	for _, d := range duels {
+		lo, hi := d.A, d.B
+		pLo, pHi := d.PctA, d.PctB
+		cLo, cHi := d.ColorA, d.ColorB
+		if hi < lo { // canonicalize pair order by name
+			lo, hi = hi, lo
+			pLo, pHi = pHi, pLo
+			cLo, cHi = cHi, cLo
+		}
+		key := lo + "|" + hi
+		x := by[key]
+		if x == nil {
+			x = &acc{nameLo: lo, nameHi: hi, colorLo: cLo, colorHi: cHi}
+			by[key] = x
+			order = append(order, key)
+		}
+		x.sumLo += pLo
+		x.sumHi += pHi
+		x.n++
+		if d.Date.After(x.last) {
+			x.last = d.Date
+		}
+	}
+	out := make([]models.DuelMatchup, 0, len(by))
+	for _, key := range order {
+		x := by[key]
+		avgLo := round1(x.sumLo / float64(x.n))
+		avgHi := round1(x.sumHi / float64(x.n))
+		a, b := x.nameLo, x.nameHi
+		pa, pb := avgLo, avgHi
+		ca, cb := x.colorLo, x.colorHi
+		if pb > pa { // strongest side first
+			a, b, pa, pb, ca, cb = b, a, pb, pa, cb, ca
+		}
+		leader := ""
+		if pa > pb {
+			leader = a
+		}
+		out = append(out, models.DuelMatchup{
+			A: a, ColorA: ca, PctA: pa,
+			B: b, ColorB: cb, PctB: pb,
+			Leader: leader, Margin: round1(pa - pb),
+			NPolls: x.n, LastPoll: x.last.Format("2006-01-02"),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].NPolls != out[j].NPolls {
+			return out[i].NPolls > out[j].NPolls
+		}
+		return out[i].A < out[j].A
+	})
 	return out
 }
 

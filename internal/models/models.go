@@ -190,6 +190,21 @@ type DuelSummary struct {
 	NPolls   int     `json:"n_polls"`
 }
 
+// DuelMatchup is one second-round head-to-head averaged across every hypothesis
+// that tested the pair. A is the stronger side (PctA >= PctB).
+type DuelMatchup struct {
+	A        string  `json:"a"`
+	ColorA   string  `json:"color_a"`
+	PctA     float64 `json:"pct_a"`
+	B        string  `json:"b"`
+	ColorB   string  `json:"color_b"`
+	PctB     float64 `json:"pct_b"`
+	Leader   string  `json:"leader"` // >50 side, "" if tie
+	Margin   float64 `json:"margin"` // PctA − PctB (points)
+	NPolls   int     `json:"n_polls"`
+	LastPoll string  `json:"last_poll"` // YYYY-MM-DD
+}
+
 // Analysis is the on-demand deep-dive report for a single candidate (premium
 // product). It compiles the whole engine's view of one candidate.
 type Analysis struct {

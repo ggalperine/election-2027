@@ -609,6 +609,84 @@ a:hover {
 }
 
 /* ============================================================= */
+/*  Duels (2nd-tour head-to-head)                                */
+/* ============================================================= */
+.duel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.duel-row {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.duel-row:hover {
+  box-shadow: var(--glow);
+  border-color: var(--border-strong);
+}
+.duel-heads {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.duel-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.duel-side.right {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.duel-side .cand {
+  font-size: 14px;
+  font-weight: 700;
+}
+.duel-side .big {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.duel-side .big .unit {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-left: 2px;
+}
+.duel-side.loser {
+  opacity: 0.72;
+}
+.duel-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 12px 0 10px;
+  background: var(--surface-1);
+}
+.duel-bar span {
+  display: block;
+  height: 100%;
+}
+.duel-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.duel-foot .win {
+  color: var(--pos);
+  font-weight: 700;
+}
+
+/* ============================================================= */
 /*  Legend (charts / map)                                        */
 /* ============================================================= */
 .legend {
